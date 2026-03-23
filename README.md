@@ -18,9 +18,10 @@ The prototype keeps all verification state in memory, expires sessions automatic
 - One-time callback code exchange
 - Three verification routes:
   - `digital_id`: simulated success path for EU Wallet / GOV.UK style integrations
-  - `age_estimation`: webcam + `face-api.js` in the browser, with a demo fallback if models are unavailable
+  - `age_estimation`: browser capture with backend challenge-response liveness analysis in Python
   - `hard_id_check`: manual high-assurance prototype route
 - Demo relying-party page for local testing
+- Fully self-hostable liveness pipeline using `mediapipe` + `opencv-python-headless`
 
 ## Local run with Docker
 
@@ -40,6 +41,37 @@ Copy values from `.env.example` if you want to change them:
 - `VERA_APP_URL`: public base URL used to construct verification links
 - `VERA_SESSION_TTL_MINUTES`: in-memory session lifetime
 - `VERA_CLEANUP_INTERVAL_SECONDS`: cleanup loop interval
+- `VERA_AGE_MODEL_PATH`: expected local path for a server-side age model
+- `VERA_MIN_SHARPNESS`: minimum texture/focus score accepted during liveness challenge
+- `VERA_TURN_YAW_THRESHOLD`: minimum head-turn signal expected for left/right prompts
+- `VERA_CLOSER_SCALE_RATIO`: minimum face-size increase expected for the move-closer prompt
+
+## Age-estimation route
+
+The age-estimation route now works in two layers:
+
+1. The browser captures prompted frames from the webcam.
+2. The Python backend runs open-source liveness checks against those frames.
+
+The current prototype includes the backend liveness challenge and a pluggable server-side age-model path, but it does not bundle third-party age-model weights in the repository yet.
+
+### Challenge prompts
+
+The browser captures these prompts in order:
+
+1. `center_face`
+2. `turn_face_left`
+3. `turn_face_right`
+4. `move_closer`
+
+The backend validates:
+
+- exactly one face in every frame
+- image sharpness above a threshold
+- left and right turn deltas from facial landmarks
+- closer-step scale increase
+
+This is stronger than trusting browser-side age output alone, but it is still a prototype liveness check rather than a production-grade anti-spoof stack.
 
 ## API flow
 
@@ -56,30 +88,29 @@ curl -X POST http://localhost:8000/api/verifications \
   }'
 ```
 
-Example response:
-
-```json
-{
-  "verification_id": "m0Example123",
-  "verification_url": "http://localhost:8000/verify/m0Example123",
-  "status_url": "http://localhost:8000/api/verifications/m0Example123",
-  "expires_at": "2026-03-23T15:00:00Z"
-}
-```
-
 ### 2. Send the user to Vera
 
 Open the returned `verification_url`.
 
-### 3. Vera redirects back with a code
+### 3. Age-estimation analysis
 
-After completion, Vera redirects the browser to:
+```bash
+curl -X POST http://localhost:8000/api/verifications/{verification_id}/age-estimation/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"frames":[...]}'
+```
+
+The response tells you whether liveness passed and whether a local age model is available.
+
+### 4. Vera redirects back with a code
+
+After verification completes, Vera redirects the browser to:
 
 ```text
 {redirect_uri}?code=one-time-code&state=original-state
 ```
 
-### 4. Exchange the one-time code
+### 5. Exchange the one-time code
 
 ```bash
 curl -X POST http://localhost:8000/api/verifications/exchange \
@@ -87,23 +118,11 @@ curl -X POST http://localhost:8000/api/verifications/exchange \
   -d '{"code":"one-time-code"}'
 ```
 
-Example response:
-
-```json
-{
-  "verification_id": "m0Example123",
-  "status": "verified",
-  "age_group": "18_plus",
-  "method": "digital_id",
-  "verified_at": "2026-03-23T14:48:00Z",
-  "evidence": "Prototype digital identity hand-off"
-}
-```
-
 ## Notes for the prototype
 
 - This is intentionally not a production trust framework.
 - There is no client authentication yet for relying parties.
-- The age-estimation path runs in the browser and does not upload frames to the API.
-- If `face-api.js` model files cannot be loaded from CDN, the UI falls back to a safe demo path so local testing still works.
+- The age-estimation route no longer trusts browser-side age decisions.
+- The backend liveness checks are open source and self-hostable.
+- A bundled server-side age model is still the next integration step.
 - Because sessions live in memory, restarting the container clears all active verifications.

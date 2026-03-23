@@ -27,6 +27,13 @@ class AgeGroup(str, Enum):
     ADULT = "18_plus"
 
 
+class LivenessPrompt(str, Enum):
+    CENTER = "center_face"
+    TURN_LEFT = "turn_face_left"
+    TURN_RIGHT = "turn_face_right"
+    MOVE_CLOSER = "move_closer"
+
+
 class CreateVerificationRequest(BaseModel):
     redirect_uri: HttpUrl
     state: str | None = Field(default=None, max_length=256)
@@ -57,6 +64,8 @@ class VerificationSessionView(BaseModel):
     created_at: datetime
     expires_at: datetime
     completed_at: datetime | None = None
+    age_estimation_prompts: list[LivenessPrompt] = Field(default_factory=list)
+    age_estimation_available: bool = False
 
 
 class SessionStatusResponse(BaseModel):
@@ -95,6 +104,28 @@ class ExchangeCodeResponse(BaseModel):
     method: VerificationMethod
     verified_at: datetime
     evidence: str | None = None
+
+
+class CapturedFrame(BaseModel):
+    prompt: LivenessPrompt
+    image_data: str = Field(
+        description="A base64 data URL or raw base64 JPEG/PNG image captured in the browser.",
+        min_length=64,
+    )
+
+
+class AgeEstimationAnalysisRequest(BaseModel):
+    frames: list[CapturedFrame] = Field(min_length=4, max_length=8)
+
+
+class AgeEstimationAnalysisResponse(BaseModel):
+    verification_id: str
+    liveness_passed: bool
+    analysis_status: Literal["passed", "failed", "unavailable"]
+    evidence: str
+    prompts_checked: list[LivenessPrompt]
+    age_estimation_available: bool
+    detail: str
 
 
 class VerificationRecord(BaseModel):

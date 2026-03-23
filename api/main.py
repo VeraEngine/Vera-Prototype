@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.age_estimation import PROMPT_SEQUENCE, age_estimation_available, analyze_frame_bundle
 from api.models import (
+    AgeEstimationAnalysisRequest,
+    AgeEstimationAnalysisResponse,
     CompleteVerificationRequest,
     CompleteVerificationResponse,
     CreateVerificationRequest,
@@ -20,6 +23,7 @@ from api.models import (
     ExchangeCodeRequest,
     ExchangeCodeResponse,
     SessionStatusResponse,
+    VerificationMethod,
     VerificationRecord,
     VerificationSessionView,
     VerificationStatus,
@@ -34,7 +38,7 @@ WEB_DIR = BASE_DIR / "web"
 
 app = FastAPI(
     title="Vera Prototype",
-    version="0.1.0",
+    version="0.2.0",
     description="A lightweight age-verification prototype with OAuth-style callbacks.",
 )
 
@@ -147,6 +151,8 @@ async def get_verification_session(verification_id: str) -> VerificationSessionV
         created_at=record.created_at,
         expires_at=record.expires_at,
         completed_at=record.completed_at,
+        age_estimation_prompts=PROMPT_SEQUENCE,
+        age_estimation_available=age_estimation_available(),
     )
 
 
@@ -158,31 +164,71 @@ async def complete_verification(
     verification_id: str,
     payload: CompleteVerificationRequest,
 ) -> CompleteVerificationResponse:
-    async with _lock:
-        record = await get_session_or_404(verification_id, acquire_lock=False)
-        ensure_session_active(record)
+    return await finalize_verification(
+        verification_id,
+        method=payload.method,
+        age_group=payload.age_group,
+        evidence=payload.evidence,
+    )
 
-        if record.status == VerificationStatus.COMPLETED:
-            redirect_to = build_redirect_url(record.redirect_uri, record.callback_code, record.state)
-            return CompleteVerificationResponse(
-                verification_id=record.verification_id,
-                status="completed",
-                redirect_to=redirect_to,
-            )
 
-        record.status = VerificationStatus.COMPLETED
-        record.selected_method = payload.method
-        record.age_group = payload.age_group
-        record.evidence = payload.evidence
-        record.completed_at = utc_now()
-        record.callback_code = secrets.token_urlsafe(24)
-        record.callback_code_issued_at = record.completed_at
+@app.post(
+    "/api/verifications/{verification_id}/age-estimation/analyze",
+    response_model=AgeEstimationAnalysisResponse,
+)
+async def analyze_age_estimation(
+    verification_id: str,
+    payload: AgeEstimationAnalysisRequest,
+) -> AgeEstimationAnalysisResponse:
+    record = await get_session_or_404(verification_id)
+    ensure_session_active(record)
 
-    redirect_to = build_redirect_url(record.redirect_uri, record.callback_code, record.state)
-    return CompleteVerificationResponse(
-        verification_id=record.verification_id,
-        status="completed",
-        redirect_to=redirect_to,
+    try:
+        analysis = analyze_frame_bundle((frame.prompt, frame.image_data) for frame in payload.frames)
+    except ValueError as exc:
+        return AgeEstimationAnalysisResponse(
+            verification_id=verification_id,
+            liveness_passed=False,
+            analysis_status="failed",
+            evidence="capture_invalid",
+            prompts_checked=[frame.prompt for frame in payload.frames],
+            age_estimation_available=age_estimation_available(),
+            detail=str(exc),
+        )
+
+    if not analysis.passed:
+        return AgeEstimationAnalysisResponse(
+            verification_id=verification_id,
+            liveness_passed=False,
+            analysis_status="failed",
+            evidence=analysis.evidence,
+            prompts_checked=analysis.prompts_checked,
+            age_estimation_available=age_estimation_available(),
+            detail=analysis.detail,
+        )
+
+    if not age_estimation_available():
+        return AgeEstimationAnalysisResponse(
+            verification_id=verification_id,
+            liveness_passed=True,
+            analysis_status="unavailable",
+            evidence=analysis.evidence,
+            prompts_checked=analysis.prompts_checked,
+            age_estimation_available=False,
+            detail=(
+                "Open-source liveness checks passed, but no local server-side age model is mounted yet. "
+                "Add a model file at VERA_AGE_MODEL_PATH to complete age estimation fully on the backend."
+            ),
+        )
+
+    return AgeEstimationAnalysisResponse(
+        verification_id=verification_id,
+        liveness_passed=True,
+        analysis_status="unavailable",
+        evidence=analysis.evidence,
+        prompts_checked=analysis.prompts_checked,
+        age_estimation_available=True,
+        detail="A local age model path exists, but age inference is not wired in this prototype yet.",
     )
 
 
@@ -221,6 +267,41 @@ async def exchange_code(payload: ExchangeCodeRequest) -> ExchangeCodeResponse:
 async def verify_page(verification_id: str) -> FileResponse:
     await get_session_or_404(verification_id)
     return FileResponse(WEB_DIR / "index.html")
+
+
+async def finalize_verification(
+    verification_id: str,
+    *,
+    method: VerificationMethod,
+    age_group,
+    evidence: str | None,
+) -> CompleteVerificationResponse:
+    async with _lock:
+        record = await get_session_or_404(verification_id, acquire_lock=False)
+        ensure_session_active(record)
+
+        if record.status == VerificationStatus.COMPLETED:
+            redirect_to = build_redirect_url(record.redirect_uri, record.callback_code, record.state)
+            return CompleteVerificationResponse(
+                verification_id=record.verification_id,
+                status="completed",
+                redirect_to=redirect_to,
+            )
+
+        record.status = VerificationStatus.COMPLETED
+        record.selected_method = method
+        record.age_group = age_group
+        record.evidence = evidence
+        record.completed_at = utc_now()
+        record.callback_code = secrets.token_urlsafe(24)
+        record.callback_code_issued_at = record.completed_at
+
+    redirect_to = build_redirect_url(record.redirect_uri, record.callback_code, record.state)
+    return CompleteVerificationResponse(
+        verification_id=record.verification_id,
+        status="completed",
+        redirect_to=redirect_to,
+    )
 
 
 async def get_session_or_404(
