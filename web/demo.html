@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vera Demo Client</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script defer src="/assets/demo.js"></script>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="hero card">
+        <p class="eyebrow">Relying party demo</p>
+        <h1>Launch a Vera verification flow locally.</h1>
+        <p class="lede">
+          This page acts like the generic website. It creates a verification session, sends the user to Vera,
+          then exchanges the callback code for the age group.
+        </p>
+      </section>
+
+      <section class="methods card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Create session</p>
+            <h2>Prototype request</h2>
+          </div>
+        </div>
+
+        <div class="method-grid demo-grid">
+          <article class="method">
+            <label class="label" for="clientNameInput">Client name</label>
+            <input id="clientNameInput" class="input" value="Demo Commerce Site" />
+            <label class="label" for="policyInput">Policy</label>
+            <input id="policyInput" class="input" value="adult_content" />
+            <button id="startFlowButton" class="button primary">Start verification</button>
+          </article>
+
+          <article class="method">
+            <p class="label">Latest session</p>
+            <p id="sessionSummary">No session created yet.</p>
+            <a id="verificationLink" class="button ghost hidden-link" href="#">Open verification page</a>
+          </article>
+
+          <article class="method">
+            <p class="label">Exchange result</p>
+            <p id="exchangeResult">Waiting for callback.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+services:
+  vera:
+    build:
+      context: .
+    ports:
+      - "8000:8000"
+    environment:
+      VERA_APP_URL: http://localhost:8000
+      VERA_SESSION_TTL_MINUTES: 15
+      VERA_CLEANUP_INTERVAL_SECONDS: 30

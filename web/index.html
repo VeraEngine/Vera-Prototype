@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vera Verification</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script defer src="/assets/app.js"></script>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="hero card">
+        <p class="eyebrow">Private age verification</p>
+        <h1>Verify once. Share only the age group.</h1>
+        <p class="lede">
+          Vera keeps this prototype deliberately narrow: the relying site only receives an age bracket,
+          never the underlying identity details.
+        </p>
+        <div class="session-grid">
+          <div>
+            <span class="label">Client</span>
+            <strong id="clientName">Loading...</strong>
+          </div>
+          <div>
+            <span class="label">Policy</span>
+            <strong id="policyName">Loading...</strong>
+          </div>
+          <div>
+            <span class="label">Session</span>
+            <strong id="sessionStatus">Pending</strong>
+          </div>
+          <div>
+            <span class="label">Expires</span>
+            <strong id="expiresAt">Loading...</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="methods card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Choose a route</p>
+            <h2>Verification methods</h2>
+          </div>
+          <p class="helper">Each route produces an age bracket only.</p>
+        </div>
+
+        <div class="method-grid">
+          <article class="method" data-method="digital_id">
+            <div class="method-icon">01</div>
+            <h3>Digital ID</h3>
+            <p>Prototype hand-off to a wallet or government identity app.</p>
+            <button class="button secondary" data-action="digital-id">Simulate digital ID success</button>
+          </article>
+
+          <article class="method" data-method="age_estimation">
+            <div class="method-icon">02</div>
+            <h3>Age estimation</h3>
+            <p>Browser-side webcam capture with `face-api.js`, no image upload.</p>
+            <video id="camera" playsinline muted></video>
+            <div class="inline-actions">
+              <button class="button secondary" data-action="start-camera">Start camera</button>
+              <button class="button ghost" data-action="estimate-age">Estimate age</button>
+            </div>
+            <p id="cameraHint" class="hint">Camera is idle.</p>
+          </article>
+
+          <article class="method" data-method="hard_id_check">
+            <div class="method-icon">03</div>
+            <h3>Hard ID check</h3>
+            <p>Manual reviewer or high-assurance provider for strict flows.</p>
+            <div class="inline-actions wrap">
+              <button class="button secondary" data-hard-group="16_17">Mark as 16-17</button>
+              <button class="button secondary" data-hard-group="18_plus">Mark as 18+</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="result card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Outcome</p>
+            <h2>Verification result</h2>
+          </div>
+        </div>
+
+        <div id="resultBox" class="result-box pending">
+          <p id="resultTitle">Waiting for verification</p>
+          <p id="resultText">Pick one of the three prototype methods to complete the session.</p>
+        </div>
+
+        <div class="callback-panel">
+          <button id="continueButton" class="button primary" disabled>Return to relying site</button>
+          <p class="hint">The callback uses a one-time code. The relying site exchanges that code for the age group.</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
