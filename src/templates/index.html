@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ name }} Project</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h2>Info</h2>
+            <ul>
+                <li>Build: {{ build }}</li>
+                <li>Version: {{ version }}</li>
+            </ul>
+            <div class="textblock">
+                <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent in bibendum risus.</p>
+            </div>
+            <a class="github-link" href="{{ github_url }}" target="_blank">GitHub</a>
+        </div>
+        <div class="main">
+            <h1>{{ name }}</h1>
+            <p>{{ description }}</p>
+            <button>Click Me</button>
+        </div>
+    </div>
+</body>
+</html>
